@@ -3,33 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>AI 과일 싹둑!</title>
+<title>손날 셰프 · 몸컨</title>
+<link rel="icon" href="../assets/art/joystick.png">
+<link rel="stylesheet" href="../assets/theme.css">
 <style>
+:root { --accent: #ff5c8a; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; height: 100%; overflow: hidden; font-family: '맑은 고딕', sans-serif; color: #3b2f2f; }
-body { background: linear-gradient(#bfe9ff, #fff6d6); user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
 canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
-.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2vh; z-index: 5; }
-.hidden { display: none !important; }
-.card { background: rgba(255,255,255,.93); border-radius: 28px; padding: 3vh 3vw; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.2); max-width: 900px; width: 100%; max-height: 96vh; overflow-y: auto; }
-h1 { font-size: clamp(28px, 6vh, 60px); color: #ff6b35; }
-.sub { font-size: clamp(14px, 2.4vh, 22px); margin: 1vh 0; }
-.fruits img { width: clamp(32px, 7vh, 70px); margin: 0 4px; }
-input { font: inherit; font-size: 20px; text-align: center; border: 3px solid #ffc94d; border-radius: 14px; padding: 8px; width: 260px; margin: 1vh; }
-button { font: inherit; font-weight: bold; border: 0; border-radius: 22px; cursor: pointer; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
-button:active { transform: translateY(3px); }
-.row { display: flex; gap: 3vw; justify-content: center; margin: 1.5vh 0; flex-wrap: wrap; }
-.big { font-size: clamp(20px, 3.8vh, 34px); padding: 2.5vh 4vw; min-width: 260px; }
-.big small { display: block; font-size: .55em; font-weight: normal; margin-top: 4px; }
-.easy { background: #35b96b; } .hard { background: #ff7a2f; } .gray { background: #8a8fa3; }
-.small { font-size: 15px; padding: 9px 16px; }
-#status { font-size: 15px; color: #555; margin-top: 1vh; }
-.ranks { display: flex; gap: 20px; justify-content: center; margin-top: 1.5vh; flex-wrap: wrap; }
-.rank { background: #fff3c9; border-radius: 16px; padding: 10px 18px; min-width: 240px; font-size: 16px; }
-.rank h3 { margin-bottom: 6px; }
-.rank li { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
-.final { font-size: clamp(48px, 11vh, 110px); font-weight: bold; color: #e6336d; }
-.why { background: #e5f4ff; border-radius: 16px; padding: 12px 18px; margin: 1.5vh 0; font-size: clamp(14px, 2.2vh, 19px); line-height: 1.6; }
 #dwell { position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none; z-index: 10; }
 #dwell::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: #fff; border: 4px solid #e6336d; }
 </style>
@@ -39,11 +20,8 @@ button:active { transform: translateY(3px); }
 
 <div id="home" class="screen">
   <div class="card">
-    <h1>🍉 AI 과일 싹둑! 🍓</h1>
-    <div class="fruits">
-      <img src="images/apple.png" alt=""><img src="images/banana.png" alt=""><img src="images/grapes.png" alt=""><img src="images/peach.png" alt=""><img src="images/pineapple.png" alt=""><img src="images/kiwi.png" alt="">
-    </div>
-    <p class="sub">손을 휘둘러 과일을 잘라요! 인공지능이 여러분의 손을 찾아요.</p>
+    <a class="back" href="../index.html">◀ 몸컨 홈</a>
+    <div class="hero"><img src="images/watermelon.png" alt=""><div><div class="chip">GAME 01 · 손 인식</div><h1>손날 셰프</h1><p class="sub">오늘의 재료는 과일 14종, 조리 도구는 <b>맨손</b>!<br>손을 휘두르면 인공지능이 손끝을 따라가요.</p></div></div>
     <input id="nick" maxlength="8" placeholder="별명 (이름은 쓰지 않기)">
     <div class="row">
       <button class="big easy" id="btnEasy" data-dwell>🐣 저학년<small>1~3학년 · 천천히, 폭탄 없음</small></button>
@@ -355,7 +333,7 @@ function sprite(o, half) {
   ctx.restore();
 }
 function label(text, x, y, size, color, align = "center") {
-  ctx.font = `bold ${size}px '맑은 고딕', sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.font = `${size}px BlackHan, Pretendard, sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
   ctx.lineWidth = size * .18; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff";
   ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
 }

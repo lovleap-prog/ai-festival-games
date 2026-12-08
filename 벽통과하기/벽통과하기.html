@@ -3,32 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>몸으로 벽 통과하기</title>
+<title>벽이 온다! · 몸컨</title>
+<link rel="icon" href="../assets/art/joystick.png">
+<link rel="stylesheet" href="../assets/theme.css">
 <style>
+:root { --accent: #ffb020; }
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; height: 100%; overflow: hidden; font-family: '맑은 고딕', sans-serif; color: #2b2d42; }
-body { background: #1d2b53; user-select: none; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
 canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; }
-.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2vh; z-index: 5; }
-.hidden { display: none !important; }
-.card { background: rgba(255,255,255,.95); border-radius: 28px; padding: 3vh 3vw; text-align: center; max-width: 900px; width: 100%; max-height: 96vh; overflow-y: auto; }
-h1 { font-size: clamp(28px, 6vh, 58px); color: #5f3dc4; }
-.sub { font-size: clamp(14px, 2.4vh, 22px); margin: 1.2vh 0; line-height: 1.5; }
-input { font: inherit; font-size: 20px; text-align: center; border: 3px solid #b197fc; border-radius: 14px; padding: 8px; width: 280px; }
-button { font: inherit; font-weight: bold; border: 0; border-radius: 22px; cursor: pointer; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
-button:active { transform: translateY(3px); }
-.row { display: flex; gap: 2vw; justify-content: center; margin: 1.5vh 0; flex-wrap: wrap; }
-.big { font-size: clamp(20px, 3.8vh, 34px); padding: 2.5vh 4vw; min-width: 260px; }
-.big small { display: block; font-size: .55em; font-weight: normal; margin-top: 4px; }
-.easy { background: #2f9e68; } .hard { background: #f76707; } .gray { background: #868e96; }
-.small { font-size: 15px; padding: 9px 16px; }
-#status { font-size: 15px; color: #555; }
-.ranks { display: flex; gap: 20px; justify-content: center; margin-top: 1.5vh; flex-wrap: wrap; }
-.rank { background: #fff3bf; border-radius: 16px; padding: 10px 18px; min-width: 240px; font-size: 16px; }
-.rank li { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
-.final { font-size: clamp(44px, 10vh, 96px); font-weight: bold; color: #e64980; }
-.stamp { display: inline-block; border: 5px solid #e03131; color: #e03131; border-radius: 18px; padding: 6px 22px; font-size: clamp(18px, 3.4vh, 30px); font-weight: bold; transform: rotate(-3deg); }
-.why { background: #e7f5ff; border-radius: 16px; padding: 12px 18px; margin: 1.5vh 0; font-size: clamp(14px, 2.2vh, 19px); line-height: 1.6; }
 </style>
 </head>
 <body>
@@ -36,8 +18,8 @@ button:active { transform: translateY(3px); }
 
 <div id="home" class="screen">
   <div class="card">
-    <h1>🧱 몸으로 벽 통과하기 🤸</h1>
-    <p class="sub">다가오는 벽의 구멍 모양대로 몸을 움직여요!<br>인공지능이 여러분의 자세를 알아봐요.</p>
+    <a class="back" href="../index.html">◀ 몸컨 홈</a>
+    <div class="hero"><img src="../assets/art/brick.png" alt=""><div><div class="chip">GAME 02 · 자세 인식</div><h1>벽이 온다!</h1><p class="sub">벽은 절대 안 비켜 줘요. <b>구멍 모양대로 몸을 맞춰</b> 통과하세요!<br>인공지능이 여러분의 자세를 읽어요.</p></div></div>
     <input id="nick" maxlength="8" placeholder="별명 (이름은 쓰지 않기)">
     <div class="row">
       <button class="big easy" id="btnEasy">🐣 저학년<small>1~3학년 · 벽 8개, 천천히</small></button>
@@ -323,7 +305,7 @@ function resize() {
 addEventListener("resize", resize); resize();
 
 function label(text, x, y, size, color, align = "center") {
-  ctx.font = `bold ${size}px '맑은 고딕', sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.font = `${size}px BlackHan, Pretendard, sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
   ctx.lineWidth = size * .18; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff";
   ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
 }
@@ -343,14 +325,19 @@ function drawCamera() {
     ctx.fillStyle = "#ff2d75";
     q.forEach(p => { if (p.v > .5) { ctx.beginPath(); ctx.arc(x + p.x * s, y + p.y * s, 3, 0, 7); ctx.fill(); } });
   }
-  label("AI가 보는 내 몸", x + w / 2, y - 14, 18, "#1d2b53");
+  label("AI가 보는 내 몸", x + w / 2, y - 14, 18, "#e8590c");
 }
 
 function draw() {
-  const sky = ctx.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#a5d8ff"); sky.addColorStop(.7, "#e7f5ff"); sky.addColorStop(.7, "#b2f2bb"); sky.addColorStop(1, "#8ce99a");
-  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.clearRect(0, 0, W, H);
   if (state !== "play") { drawCamera(); return; }
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#0c1122"); sky.addColorStop(.7, "#26355f"); sky.addColorStop(.7, "#1b2a3f"); sky.addColorStop(1, "#0c131f");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = "rgba(255,176,32,.18)"; ctx.lineWidth = 1; ctx.beginPath();
+  for (let i = -12; i <= 12; i++) { ctx.moveTo(W / 2 + i * W * .02, H * .7); ctx.lineTo(W / 2 + i * W * .16, H); }
+  for (let k = 1; k < 6; k++) { const y = H * .7 + H * .3 * (k / 6) ** 1.6; ctx.moveTo(0, y); ctx.lineTo(W, y); }
+  ctx.stroke();
 
   const L = LEVELS[level], pose = queue[index], T = unit(), cy = hipY();
   const k = phase === "approach" ? Math.min(1, phaseT / duration()) : 1;
@@ -378,9 +365,9 @@ function draw() {
   }
 
   const fs = Math.min(H * .055, W * .035);
-  label(`벽 ${index + 1} / ${L.walls}`, 20, fs, fs, "#1d2b53", "left");
+  label(`벽 ${index + 1} / ${L.walls}`, 20, fs, fs, "#ffffff", "left");
   label(`⭐ ${Math.round(score / players)}점`, W - 20, fs, fs, "#e64980", "right");
-  label(pose.name, W / 2, fs, fs * 1.2, "#5f3dc4");
+  label(pose.name, W / 2, fs, fs * 1.2, "#ffb020");
 
   // 왼쪽 아래: 목표 자세
   const bs = Math.min(H * .24, W * .17);
@@ -391,7 +378,7 @@ function draw() {
 
   if (phase === "wait") {
     label(people.length >= players ? `준비! ${Math.max(1, Math.ceil(2 - phaseT))}` : "AI가 몸을 찾는 중…", W / 2, H * .17, fs * 1.4, "#f76707");
-    label("카메라에서 2~3걸음 뒤로 서세요", W / 2, H * .25, fs * .8, "#1d2b53");
+    label("카메라에서 2~3걸음 뒤로 서세요", W / 2, H * .25, fs * .8, "#ffffff");
   }
   drawCamera();
 }
