@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>몸으로 벽 통과하기</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: '맑은 고딕', sans-serif; color: #2b2d42; }
+body { background: #1d2b53; user-select: none; }
+canvas#cv { position: fixed; inset: 0; width: 100%; height: 100%; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2vh; z-index: 5; }
+.hidden { display: none !important; }
+.card { background: rgba(255,255,255,.95); border-radius: 28px; padding: 3vh 3vw; text-align: center; max-width: 900px; width: 100%; max-height: 96vh; overflow-y: auto; }
+h1 { font-size: clamp(28px, 6vh, 58px); color: #5f3dc4; }
+.sub { font-size: clamp(14px, 2.4vh, 22px); margin: 1.2vh 0; line-height: 1.5; }
+input { font: inherit; font-size: 20px; text-align: center; border: 3px solid #b197fc; border-radius: 14px; padding: 8px; width: 280px; }
+button { font: inherit; font-weight: bold; border: 0; border-radius: 22px; cursor: pointer; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
+button:active { transform: translateY(3px); }
+.row { display: flex; gap: 2vw; justify-content: center; margin: 1.5vh 0; flex-wrap: wrap; }
+.big { font-size: clamp(20px, 3.8vh, 34px); padding: 2.5vh 4vw; min-width: 260px; }
+.big small { display: block; font-size: .55em; font-weight: normal; margin-top: 4px; }
+.easy { background: #2f9e68; } .hard { background: #f76707; } .gray { background: #868e96; }
+.small { font-size: 15px; padding: 9px 16px; }
+#status { font-size: 15px; color: #555; }
+.ranks { display: flex; gap: 20px; justify-content: center; margin-top: 1.5vh; flex-wrap: wrap; }
+.rank { background: #fff3bf; border-radius: 16px; padding: 10px 18px; min-width: 240px; font-size: 16px; }
+.rank li { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.final { font-size: clamp(44px, 10vh, 96px); font-weight: bold; color: #e64980; }
+.stamp { display: inline-block; border: 5px solid #e03131; color: #e03131; border-radius: 18px; padding: 6px 22px; font-size: clamp(18px, 3.4vh, 30px); font-weight: bold; transform: rotate(-3deg); }
+.why { background: #e7f5ff; border-radius: 16px; padding: 12px 18px; margin: 1.5vh 0; font-size: clamp(14px, 2.2vh, 19px); line-height: 1.6; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="home" class="screen">
+  <div class="card">
+    <h1>🧱 몸으로 벽 통과하기 🤸</h1>
+    <p class="sub">다가오는 벽의 구멍 모양대로 몸을 움직여요!<br>인공지능이 여러분의 자세를 알아봐요.</p>
+    <input id="nick" maxlength="8" placeholder="별명 (이름은 쓰지 않기)">
+    <div class="row">
+      <button class="big easy" id="btnEasy">🐣 저학년<small>1~3학년 · 벽 8개, 천천히</small></button>
+      <button class="big hard" id="btnHard">🦁 고학년<small>4~5학년 · 벽 10개, 빠르고 정확하게</small></button>
+    </div>
+    <div class="row">
+      <button class="small gray" id="btnPlayers">인원: 1명</button>
+      <button class="small gray" id="btnLegs">고학년 다리 동작: 켜짐</button>
+      <button class="small gray" id="btnSound">소리: 켜짐</button>
+      <button class="small gray" id="btnFull">전체 화면</button>
+      <button class="small gray" id="btnReset">랭킹 지우기</button>
+    </div>
+    <div id="status">AI를 준비하는 중이에요…</div>
+    <div class="ranks" id="homeRanks"></div>
+  </div>
+</div>
+
+<div id="result" class="screen hidden">
+  <div class="card">
+    <h1 id="resTitle"></h1>
+    <div class="final" id="resScore"></div>
+    <p class="sub" id="resInfo"></p>
+    <div class="stamp" id="resStamp"></div>
+    <div class="why">🤖 <b>AI는 어떻게 알았을까?</b><br>AI는 카메라 사진에서 몸의 <b>점 33개</b>(코, 어깨, 팔꿈치, 손목, 무릎 등)를 찾아요.<br>점과 점을 이은 선의 <b>방향(각도)</b>이 구멍 모양과 비슷하면 "통과!"라고 판단해요.</div>
+    <div class="row">
+      <button class="big easy" id="btnAgain">다시 하기</button>
+      <button class="big gray" id="btnHome">처음으로</button>
+    </div>
+    <div class="ranks" id="resRanks"></div>
+  </div>
+</div>
+
+<video id="video" playsinline muted style="display:none"></video>
+
+<script>
+"use strict";
+/* 각도: 0=오른쪽, 90=아래, -90=위, 180=왼쪽 (거울 화면 기준)
+   arms = [왼위팔, 왼아래팔, 오른위팔, 오른아래팔], legs = [왼허벅지, 왼종아리, 오른허벅지, 오른종아리] */
+const POSES = {
+  manse:   { name: "만세!",          arms: [-138,-138,-42,-42] },
+  tee:     { name: "T자 비행기",     arms: [180,180,0,0] },
+  up:      { name: "하늘 찌르기",    arms: [-95,-95,-85,-85] },
+  muscle:  { name: "힘자랑",         arms: [180,-90,0,-90] },
+  scare:   { name: "허수아비",       arms: [180,90,0,90] },
+  heart:   { name: "머리 위 하트",   arms: [-145,-40,-35,-140] },
+  waist:   { name: "허리에 손",      arms: [125,45,55,135] },
+  oneL:    { name: "왼손 번쩍",      arms: [-100,-100,0,0] },
+  oneR:    { name: "오른손 번쩍",    arms: [180,180,-80,-80] },
+  slashL:  { name: "하늘과 땅",      arms: [-135,-135,45,45], hardOnly: true },
+  slashR:  { name: "땅과 하늘",      arms: [135,135,-45,-45], hardOnly: true },
+  bolt:    { name: "번개 모양",      arms: [180,-90,0,90], hardOnly: true },
+  leanL:   { name: "왼쪽으로 기울기", arms: [-115,-115,-100,-100], torso: -112, hardOnly: true },
+  leanR:   { name: "오른쪽으로 기울기", arms: [-80,-80,-65,-65], torso: -68, hardOnly: true },
+  star:    { name: "왕별",           arms: [-145,-145,-35,-35], legs: [112,112,68,68], hardOnly: true },
+  craneL:  { name: "왼발 들기",      arms: [180,180,0,0], legs: [140,135,90,90], hardOnly: true },
+  craneR:  { name: "오른발 들기",    arms: [180,180,0,0], legs: [90,90,40,45], hardOnly: true }
+};
+const LEVELS = {
+  easy: { label: "저학년", walls: 8,  time: 7,   minTime: 6, tol: 40, miss: 1, goal: 4 },
+  hard: { label: "고학년", walls: 10, time: 5.5, minTime: 4, tol: 28, miss: 0, goal: 5 }
+};
+const NOW_LEGS = [95,92,85,88];
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), video = $("video");
+const wall = document.createElement("canvas"), wctx = wall.getContext("2d");
+let W = 0, H = 0;
+
+let state = "home", level = "easy", players = 1, useLegs = true, soundOn = true;
+let phase = "wait", phaseT = 0, queue = [], index = 0, score = 0, passed = [0, 0], results = [], lastOk = [-9, -9];
+let people = [];   // AI가 찾은 사람들 (왼쪽부터)
+
+/* ---------- 몸 모양 계산 ---------- */
+const unit = () => Math.min(H * .19, W / players / 3.7);
+const slotX = i => players === 1 ? W / 2 : W * (i ? .73 : .27);
+const hipY = () => H * .57;
+const dir = deg => ({ x: Math.cos(deg * Math.PI / 180), y: Math.sin(deg * Math.PI / 180) });
+const add = (p, deg, len) => ({ x: p.x + dir(deg).x * len, y: p.y + dir(deg).y * len });
+
+function skeleton(a, cx, cy, T) {
+  const hip = { x: cx, y: cy }, neck = add(hip, a.torso, T), side = a.torso + 90;
+  const sL = add(neck, side, -T * .38), sR = add(neck, side, T * .38);
+  const hL = add(hip, side, -T * .25), hR = add(hip, side, T * .25);
+  const eL = add(sL, a.arms[0], T * .65), wL = add(eL, a.arms[1], T * .6);
+  const eR = add(sR, a.arms[2], T * .65), wR = add(eR, a.arms[3], T * .6);
+  const kL = add(hL, a.legs[0], T * .85), fL = add(kL, a.legs[1], T * .8);
+  const kR = add(hR, a.legs[2], T * .85), fR = add(kR, a.legs[3], T * .8);
+  return { head: add(neck, a.torso, T * .5), sL, sR, hL, hR, eL, wL, eR, wR, kL, fL, kR, fR };
+}
+const LIMBS = [["sL","eL","a0"],["eL","wL","a1"],["sR","eR","a2"],["eR","wR","a3"],["hL","kL","l0"],["kL","fL","l1"],["hR","kR","l2"],["kR","fR","l3"]];
+
+function paintBody(c, k, T, width, colorOf) {
+  c.lineCap = "round"; c.lineJoin = "round";
+  const body = colorOf("torso");
+  c.fillStyle = c.strokeStyle = body; c.lineWidth = width;
+  c.beginPath(); c.moveTo(k.sL.x, k.sL.y); c.lineTo(k.sR.x, k.sR.y); c.lineTo(k.hR.x, k.hR.y); c.lineTo(k.hL.x, k.hL.y); c.closePath(); c.fill(); c.stroke();
+  for (const [a, b, key] of LIMBS) {
+    c.strokeStyle = colorOf(key); c.lineWidth = width;
+    c.beginPath(); c.moveTo(k[a].x, k[a].y); c.lineTo(k[b].x, k[b].y); c.stroke();
+  }
+  c.fillStyle = body; c.beginPath(); c.arc(k.head.x, k.head.y, T * .24 + width / 2, 0, 7); c.fill();
+}
+const targetOf = p => ({ torso: p.torso ?? -90, arms: p.arms, legs: p.legs ?? NOW_LEGS });
+
+/* ---------- 자세 비교 ---------- */
+const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+function judge(person, pose) {
+  const L = LEVELS[level], ok = {};
+  let miss = 0, sum = 0, n = 0;
+  const check = (key, got, want, tol) => {
+    const d = got == null ? 180 : diff(got, want);
+    ok[key] = d <= tol; if (!ok[key]) miss++;
+    sum += Math.max(0, 1 - d / 90); n++;
+  };
+  pose.arms.forEach((v, i) => check("a" + i, person.arms[i], v, L.tol));
+  if (pose.legs) pose.legs.forEach((v, i) => check("l" + i, person.legs[i], v, L.tol * .7));
+  const armLegMiss = miss;
+  let torsoOk = true;
+  if (pose.torso != null) { check("torso", person.torso, pose.torso, 12); torsoOk = ok.torso; }
+  return { ok, pass: torsoOk && armLegMiss <= L.miss + (pose.legs ? 1 : 0), match: Math.round(sum / n * 100) };
+}
+
+/* AI가 준 점 33개 → 팔다리 각도 */
+function readPose(lm, vw, vh) {
+  const p = i => ({ x: (1 - lm[i].x) * vw, y: lm[i].y * vh, v: lm[i].visibility ?? 1 });
+  const ang = (a, b) => (a.v < .5 || b.v < .5) ? null : Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI;
+  const sL = p(11), sR = p(12), hL = p(23), hR = p(24);
+  const mid = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, v: Math.min(a.v, b.v) });
+  let torso = ang(mid(hL, hR), mid(sL, sR));
+  if (torso == null) torso = Math.atan2(sR.y - sL.y, sR.x - sL.x) * 180 / Math.PI - 90;
+  return {
+    x: (sL.x + sR.x) / 2, size: Math.hypot(sR.x - sL.x, sR.y - sL.y), torso,
+    arms: [ang(sL, p(13)), ang(p(13), p(15)), ang(sR, p(14)), ang(p(14), p(16))],
+    legs: [ang(hL, p(25)), ang(p(25), p(27)), ang(hR, p(26)), ang(p(26), p(28))],
+    points: lm.map((q, i) => p(i))
+  };
+}
+/* 구경하는 친구는 빼고, 가장 가까운 사람만 고르기 */
+const choose = list => list.sort((a, b) => b.size - a.size).slice(0, players).sort((a, b) => a.x - b.x);
+
+/* ---------- 소리 ---------- */
+let audio = null;
+function unlockAudio() { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
+addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
+function tone(freq, dur, delay = 0, type = "triangle") {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(.18, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+
+/* ---------- 진행 ---------- */
+function show(name) {
+  state = name;
+  $("home").classList.toggle("hidden", name !== "home");
+  $("result").classList.toggle("hidden", name !== "result");
+}
+function makeQueue(lv) {
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+  const all = Object.values(POSES);
+  const basic = shuffle(all.filter(p => !p.hardOnly));
+  if (lv === "easy") return basic.slice(0, LEVELS.easy.walls);
+  const special = shuffle(all.filter(p => p.hardOnly && (useLegs || !p.legs))).slice(0, 6);
+  return shuffle([...special, ...basic.slice(0, LEVELS.hard.walls - special.length)]);
+}
+function startGame(lv) {
+  level = lv; queue = makeQueue(lv); index = 0; score = 0; passed = [0, 0];
+  phase = "wait"; phaseT = 0;
+  document.activeElement.blur(); show("play"); drawWall();
+}
+function nextPhase(name) { phase = name; phaseT = 0; }
+const duration = () => { const L = LEVELS[level]; return L.time - (L.time - L.minTime) * index / (L.walls - 1); };
+
+function arrive(now, forced) {
+  const pose = queue[index];
+  results = [];
+  for (let i = 0; i < players; i++) {
+    const r = people[i] ? judge(people[i], pose) : null;
+    const pass = forced || now - lastOk[i] < .7 || !!r?.pass;
+    const match = forced ? 80 : Math.max(r?.match ?? 0, pass ? 75 : 0);
+    results.push({ pass, match, found: !!people[i] });
+    if (pass) { passed[i]++; score += 100 + match; }
+  }
+  if (results.every(r => r.pass)) { tone(660, .15); tone(880, .3, .12); }
+  else if (results.some(r => r.pass)) tone(550, .3);
+  else tone(150, .5, 0, "sawtooth");
+  nextPhase("judge");
+}
+
+function update(dt, now) {
+  if (state !== "play") return;
+  phaseT += dt;
+  if (phase === "wait") {
+    if (people.length < players) phaseT = 0;
+    else if (phaseT > 2) { nextPhase("approach"); lastOk = [-9, -9]; tone(440, .2); }
+  } else if (phase === "approach") {
+    for (let i = 0; i < players; i++) if (people[i] && judge(people[i], queue[index]).pass) lastOk[i] = now;
+    if (phaseT >= duration()) arrive(now, false);
+  } else if (phaseT > 1.8) {
+    if (++index >= queue.length) { index--; finish(); }
+    else { nextPhase("approach"); lastOk = [-9, -9]; drawWall(); }
+  }
+}
+
+/* ---------- 랭킹 (이 컴퓨터에만 저장) ---------- */
+const RANK_KEY = "wall_pass_rank";
+const today = () => new Date().toLocaleDateString("sv");
+function loadRank() { try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; } }
+function renderRanks(el) {
+  el.textContent = "";
+  for (const lv of ["easy", "hard"]) {
+    const box = document.createElement("div"); box.className = "rank";
+    const h = document.createElement("h3"); h.textContent = `🏆 오늘의 ${LEVELS[lv].label} 랭킹`; box.append(h);
+    const list = loadRank().filter(r => r.level === lv && r.date === today()).sort((a, b) => b.score - a.score).slice(0, 5);
+    if (!list.length) box.append("첫 번째 주인공이 되어 보세요!");
+    list.forEach((r, i) => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = `${["🥇","🥈","🥉","4.","5."][i]} ${r.name}`; b.textContent = r.score + "점";
+      li.append(a, b); box.append(li);
+    });
+    el.append(box);
+  }
+}
+function finish() {
+  const L = LEVELS[level], name = $("nick").value.trim() || (players === 2 ? "짝꿍팀" : "친구");
+  const final = Math.round(score / players);   // 2명일 때는 평균 (1명과 공평하게)
+  const all = loadRank(); all.push({ name, score: final, level, date: today() });
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(all.slice(-500))); } catch {}
+  const best = Math.max(...passed.slice(0, players));
+  $("resTitle").textContent = `${name}, 수고했어요! 🎉`;
+  $("resScore").textContent = final + "점";
+  $("resInfo").textContent = `벽 ${L.walls}개 중 ` + (players === 1 ? `${passed[0]}개 통과` : `왼쪽 ${passed[0]}개 · 오른쪽 ${passed[1]}개 통과`);
+  $("resStamp").textContent = best >= L.goal ? "🎫 미션 성공! 여권에 도장을 받으세요" : `💪 ${L.goal}개 통과하면 도장! 다시 도전해요`;
+  renderRanks($("resRanks")); show("result");
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, i * .13));
+}
+
+/* ---------- 버튼 ---------- */
+$("btnEasy").onclick = () => startGame("easy");
+$("btnHard").onclick = () => startGame("hard");
+$("btnAgain").onclick = () => startGame(level);
+$("btnHome").onclick = () => { $("nick").value = ""; renderRanks($("homeRanks")); show("home"); };
+$("btnPlayers").onclick = e => { players = 3 - players; e.target.textContent = `인원: ${players}명`; };
+$("btnLegs").onclick = e => { useLegs = !useLegs; e.target.textContent = "고학년 다리 동작: " + (useLegs ? "켜짐" : "꺼짐"); };
+$("btnSound").onclick = e => { soundOn = !soundOn; e.target.textContent = "소리: " + (soundOn ? "켜짐" : "꺼짐"); };
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnFull").onclick = fullscreen;
+$("btnReset").onclick = () => { if (confirm("랭킹을 모두 지울까요?")) { localStorage.removeItem(RANK_KEY); renderRanks($("homeRanks")); } };
+addEventListener("keydown", e => {
+  if (e.key === "Escape") $("btnHome").onclick();
+  if (e.target.tagName === "INPUT") return;
+  if (e.key.toLowerCase() === "f") fullscreen();
+  if (e.code === "Space" && state === "play") {   // 도우미용: 시작하기 / 통과시켜 주기
+    e.preventDefault();
+    if (phase === "wait") nextPhase("approach");
+    else if (phase === "approach") arrive(performance.now() / 1000, true);
+  }
+});
+renderRanks($("homeRanks"));
+
+/* ---------- 그리기 ---------- */
+function drawWall() {
+  wall.width = W; wall.height = H;
+  wctx.fillStyle = "#e8590c"; wctx.fillRect(0, 0, W, H);
+  const bw = Math.max(80, W / 12), bh = bw * .45;
+  wctx.strokeStyle = "#ffd8a8"; wctx.lineWidth = 4;
+  for (let row = 0; row * bh < H; row++)
+    for (let x = -(row % 2) * bw / 2; x < W; x += bw) wctx.strokeRect(x, row * bh, bw, bh);
+  if (!queue[index]) return;
+  const T = unit();
+  wctx.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < players; i++)
+    paintBody(wctx, skeleton(targetOf(queue[index]), slotX(i), hipY(), T), T, T * .52, () => "#000");
+  wctx.globalCompositeOperation = "source-over";
+}
+function resize() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+  drawWall();
+}
+addEventListener("resize", resize); resize();
+
+function label(text, x, y, size, color, align = "center") {
+  ctx.font = `bold ${size}px '맑은 고딕', sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.lineWidth = size * .18; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff";
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+const BONES = [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]];
+/* 오른쪽 아래 작은 카메라 화면 + AI가 찾은 점 */
+function drawCamera() {
+  if (!video.videoWidth) return;
+  const w = Math.min(W * .24, H * .42), h = w * video.videoHeight / video.videoWidth, x = W - w - 14, y = H - h - 14;
+  ctx.save(); ctx.translate(x + w, y); ctx.scale(-1, 1); ctx.drawImage(video, 0, 0, w, h); ctx.restore();
+  ctx.strokeStyle = "#fff"; ctx.lineWidth = 4; ctx.strokeRect(x, y, w, h);
+  const s = w / video.videoWidth;
+  for (const person of people) {
+    const q = person.points;
+    ctx.strokeStyle = "#63e6be"; ctx.lineWidth = 3; ctx.beginPath();
+    for (const [a, b] of BONES) if (q[a].v > .5 && q[b].v > .5) { ctx.moveTo(x + q[a].x * s, y + q[a].y * s); ctx.lineTo(x + q[b].x * s, y + q[b].y * s); }
+    ctx.stroke();
+    ctx.fillStyle = "#ff2d75";
+    q.forEach(p => { if (p.v > .5) { ctx.beginPath(); ctx.arc(x + p.x * s, y + p.y * s, 3, 0, 7); ctx.fill(); } });
+  }
+  label("AI가 보는 내 몸", x + w / 2, y - 14, 18, "#1d2b53");
+}
+
+function draw() {
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#a5d8ff"); sky.addColorStop(.7, "#e7f5ff"); sky.addColorStop(.7, "#b2f2bb"); sky.addColorStop(1, "#8ce99a");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  if (state !== "play") { drawCamera(); return; }
+
+  const L = LEVELS[level], pose = queue[index], T = unit(), cy = hipY();
+  const k = phase === "approach" ? Math.min(1, phaseT / duration()) : 1;
+  if (phase !== "wait") {
+    const s = .3 + .7 * k * k;
+    ctx.save(); ctx.translate(W / 2, cy); ctx.scale(s, s); ctx.translate(-W / 2, -cy);
+    ctx.globalAlpha = phase === "judge" ? Math.max(0, 1 - phaseT) : .93;
+    ctx.drawImage(wall, 0, 0); ctx.restore(); ctx.globalAlpha = 1;
+  }
+
+  // 내 아바타: 초록 = 맞음, 노랑 = 더 맞춰요
+  for (let i = 0; i < players; i++) {
+    const p = people[i];
+    if (!p) { label("🙋 화면에 몸이 보이게 서 주세요", slotX(i), cy, T * .17, "#c92a2a"); continue; }
+    const j = judge(p, pose);
+    const a = { torso: p.torso, arms: p.arms.map((v, n) => v ?? [100, 95, 80, 85][n]), legs: p.legs.map((v, n) => v ?? NOW_LEGS[n]) };
+    ctx.globalAlpha = .9;
+    paintBody(ctx, skeleton(a, slotX(i), cy, T), T, T * .2, key => phase === "wait" ? "#4c6ef5" : (j.ok[key] ?? true) ? "#2b8a3e" : "#fab005");
+    ctx.globalAlpha = 1;
+    if (phase === "approach") {
+      label(`${j.match}% ${j.pass ? "👍" : ""}`, slotX(i), H * .95, T * .26, j.pass ? "#2b8a3e" : "#e67700");
+      if (pose.legs && p.legs.some(v => v == null)) label("뒤로 물러나 다리까지 보여 주세요", slotX(i), H * .88, T * .15, "#c92a2a");
+    }
+    if (phase === "judge") label(results[i].pass ? "통과! 🎉" : "쿵! 💥", slotX(i), H * .3, T * .6, results[i].pass ? "#2b8a3e" : "#e03131");
+  }
+
+  const fs = Math.min(H * .055, W * .035);
+  label(`벽 ${index + 1} / ${L.walls}`, 20, fs, fs, "#1d2b53", "left");
+  label(`⭐ ${Math.round(score / players)}점`, W - 20, fs, fs, "#e64980", "right");
+  label(pose.name, W / 2, fs, fs * 1.2, "#5f3dc4");
+
+  // 왼쪽 아래: 목표 자세
+  const bs = Math.min(H * .24, W * .17);
+  ctx.fillStyle = "rgba(255,255,255,.94)"; ctx.fillRect(14, H - bs - 14, bs, bs);
+  const mt = bs * .22;
+  paintBody(ctx, skeleton(targetOf(pose), 14 + bs / 2, H - 14 - bs * .46, mt), mt, mt * .24, () => "#5f3dc4");
+  label("따라 해요", 14 + bs / 2, H - bs - 28, 18, "#5f3dc4");
+
+  if (phase === "wait") {
+    label(people.length >= players ? `준비! ${Math.max(1, Math.ceil(2 - phaseT))}` : "AI가 몸을 찾는 중…", W / 2, H * .17, fs * 1.4, "#f76707");
+    label("카메라에서 2~3걸음 뒤로 서세요", W / 2, H * .25, fs * .8, "#1d2b53");
+  }
+  drawCamera();
+}
+
+/* ---------- AI 자세 인식 (MediaPipe) ---------- */
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
+let detector = null, lastFrame = -1;
+async function initAI() {
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+    await video.play();
+  } catch { $("status").textContent = "📷 카메라를 쓸 수 없어요. 카메라를 연결하고 '허용'을 누른 뒤 새로고침해 주세요."; return; }
+  try {
+    const { FilesetResolver, PoseLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+    const make = delegate => PoseLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numPoses: 3 });
+    try { detector = await make("GPU"); } catch { detector = await make("CPU"); }
+    $("status").textContent = "✅ AI 준비 완료! (게임 중 Space: 도우미 통과, Esc: 처음으로)";
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "⚠️ AI를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.";
+  }
+}
+function detect() {
+  if (!detector || video.currentTime === lastFrame || !video.videoWidth) return;
+  lastFrame = video.currentTime;
+  const res = detector.detectForVideo(video, performance.now());
+  people = choose(res.landmarks.map(lm => readPose(lm, video.videoWidth, video.videoHeight)));
+}
+
+let prev = performance.now();
+function loop(now) {
+  const dt = Math.min((now - prev) / 1000, .05); prev = now;
+  try { detect(); } catch (e) { console.error(e); }
+  update(dt, now / 1000); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+initAI();
+</script>
+</body>
+</html>

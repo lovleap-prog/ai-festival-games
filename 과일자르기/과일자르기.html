@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>AI 과일 싹둑!</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: '맑은 고딕', sans-serif; color: #3b2f2f; }
+body { background: linear-gradient(#bfe9ff, #fff6d6); user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2vh; z-index: 5; }
+.hidden { display: none !important; }
+.card { background: rgba(255,255,255,.93); border-radius: 28px; padding: 3vh 3vw; text-align: center; box-shadow: 0 10px 40px rgba(0,0,0,.2); max-width: 900px; width: 100%; max-height: 96vh; overflow-y: auto; }
+h1 { font-size: clamp(28px, 6vh, 60px); color: #ff6b35; }
+.sub { font-size: clamp(14px, 2.4vh, 22px); margin: 1vh 0; }
+.fruits img { width: clamp(32px, 7vh, 70px); margin: 0 4px; }
+input { font: inherit; font-size: 20px; text-align: center; border: 3px solid #ffc94d; border-radius: 14px; padding: 8px; width: 260px; margin: 1vh; }
+button { font: inherit; font-weight: bold; border: 0; border-radius: 22px; cursor: pointer; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
+button:active { transform: translateY(3px); }
+.row { display: flex; gap: 3vw; justify-content: center; margin: 1.5vh 0; flex-wrap: wrap; }
+.big { font-size: clamp(20px, 3.8vh, 34px); padding: 2.5vh 4vw; min-width: 260px; }
+.big small { display: block; font-size: .55em; font-weight: normal; margin-top: 4px; }
+.easy { background: #35b96b; } .hard { background: #ff7a2f; } .gray { background: #8a8fa3; }
+.small { font-size: 15px; padding: 9px 16px; }
+#status { font-size: 15px; color: #555; margin-top: 1vh; }
+.ranks { display: flex; gap: 20px; justify-content: center; margin-top: 1.5vh; flex-wrap: wrap; }
+.rank { background: #fff3c9; border-radius: 16px; padding: 10px 18px; min-width: 240px; font-size: 16px; }
+.rank h3 { margin-bottom: 6px; }
+.rank li { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.final { font-size: clamp(48px, 11vh, 110px); font-weight: bold; color: #e6336d; }
+.why { background: #e5f4ff; border-radius: 16px; padding: 12px 18px; margin: 1.5vh 0; font-size: clamp(14px, 2.2vh, 19px); line-height: 1.6; }
+#dwell { position: fixed; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; pointer-events: none; z-index: 10; }
+#dwell::after { content: ""; position: absolute; inset: 11px; border-radius: 50%; background: #fff; border: 4px solid #e6336d; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="home" class="screen">
+  <div class="card">
+    <h1>🍉 AI 과일 싹둑! 🍓</h1>
+    <div class="fruits">
+      <img src="images/apple.png" alt=""><img src="images/banana.png" alt=""><img src="images/grapes.png" alt=""><img src="images/peach.png" alt=""><img src="images/pineapple.png" alt=""><img src="images/kiwi.png" alt="">
+    </div>
+    <p class="sub">손을 휘둘러 과일을 잘라요! 인공지능이 여러분의 손을 찾아요.</p>
+    <input id="nick" maxlength="8" placeholder="별명 (이름은 쓰지 않기)">
+    <div class="row">
+      <button class="big easy" id="btnEasy" data-dwell>🐣 저학년<small>1~3학년 · 천천히, 폭탄 없음</small></button>
+      <button class="big hard" id="btnHard" data-dwell>🦁 고학년<small>4~5학년 · 빠르게, 폭탄 주의!</small></button>
+    </div>
+    <div class="row">
+      <button class="small gray" id="btnEye">AI 눈 보기: 켜짐</button>
+      <button class="small gray" id="btnSound">소리: 켜짐</button>
+      <button class="small gray" id="btnFull">전체 화면</button>
+      <button class="small gray" id="btnReset">랭킹 지우기</button>
+    </div>
+    <div id="status">AI를 준비하는 중이에요…</div>
+    <div class="ranks" id="homeRanks"></div>
+  </div>
+</div>
+
+<div id="result" class="screen hidden">
+  <div class="card">
+    <h1 id="resTitle">참 잘했어요!</h1>
+    <div class="final" id="resScore">0</div>
+    <p class="sub" id="resInfo"></p>
+    <div class="why">🤖 <b>AI는 어떻게 알았을까?</b><br>AI는 카메라 사진에서 손의 <b>점 21개</b>(손끝, 손가락 마디, 손목)를 찾아요.<br>검지 끝 점이 지나간 길에 과일이 있으면 "잘렸다!"라고 판단해요.</div>
+    <div class="row">
+      <button class="big easy" id="btnAgain" data-dwell>다시 하기</button>
+      <button class="big gray" id="btnHome" data-dwell>처음으로</button>
+    </div>
+    <div class="ranks" id="resRanks"></div>
+  </div>
+</div>
+
+<div id="dwell" class="hidden"></div>
+<video id="video" playsinline muted style="display:none"></video>
+
+<script>
+"use strict";
+const LEVELS = {
+  easy: { label: "저학년", gravity: .40, size: .095, every: 1.15, max: 2, bomb: 0,   minSpeed: .12 },
+  hard: { label: "고학년", gravity: .85, size: .070, every: .90,  max: 4, bomb: .18, minSpeed: .55 }
+};
+const GAME_TIME = 60;
+const FRUITS = {
+  apple: "#ff5a5a", banana: "#ffd93d", strawberry: "#ff4d6d", watermelon: "#ff5c7a", grapes: "#9b5de5",
+  peach: "#ff9e7d", tangerine: "#ff9f1c", pineapple: "#ffc300", kiwi: "#8ac926", mango: "#ffb703",
+  pear: "#c5d86d", cherries: "#d90429", melon: "#a7e08a", lemon: "#fff075"
+};
+const IMG = {};
+[...Object.keys(FRUITS), "bomb", "star"].forEach(n => { IMG[n] = new Image(); IMG[n].src = `images/${n}.png`; });
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), video = $("video");
+let W = 0, H = 0, S = 0;
+function resize() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; S = Math.min(H, W * .75);
+  cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- 소리 ---------- */
+let audio = null, soundOn = true;
+function tone(freq, to, dur, type = "triangle", vol = .18, delay = 0) {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+function unlockAudio() { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
+addEventListener("pointerdown", unlockAudio);
+addEventListener("keydown", unlockAudio);
+
+/* ---------- 게임 상태 ---------- */
+let state = "home", level = "easy", score = 0, cut = 0, timeLeft = 0, countdown = 0, spawnWait = 0, shake = 0;
+let items = [], halves = [], drops = [], texts = [], combo = [], comboWait = 0, screenAt = performance.now();
+const blades = new Map();   // 손(또는 마우스)마다 지나간 길
+
+function show(name) {
+  state = name; screenAt = performance.now(); hoverEl = null;
+  $("home").classList.toggle("hidden", name !== "home");
+  $("result").classList.toggle("hidden", name !== "result");
+  $("dwell").classList.add("hidden");
+}
+function startGame(lv) {
+  level = lv; score = 0; cut = 0; timeLeft = GAME_TIME; countdown = 3.5; spawnWait = 0;
+  items = []; halves = []; drops = []; texts = []; combo = []; blades.clear();
+  document.activeElement.blur(); show("play");
+}
+
+const rand = (a, b) => a + Math.random() * (b - a);
+function spawn() {
+  const L = LEVELS[level], fever = timeLeft <= 10;
+  const n = 1 + Math.floor(Math.random() * L.max) + (fever ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    let kind = Object.keys(FRUITS)[Math.floor(Math.random() * Object.keys(FRUITS).length)];
+    const p = Math.random();
+    if (!fever && p < L.bomb && !items.some(o => o.kind === "bomb")) kind = "bomb";
+    else if (p > .96) kind = "star";
+    const r = S * L.size * (kind === "watermelon" || kind === "pineapple" ? 1.15 : 1);
+    const x = rand(W * .15, W * .85), g = H * L.gravity;
+    const vy = -Math.sqrt(2 * g * (H + r - H * rand(.18, .45)));
+    const flight = -vy / g * 2;
+    const vx = (rand(W * .2, W * .8) - x) / flight;
+    items.push({ kind, x, y: H + r + i * r * .8, vx, vy, r, a: rand(-.4, .4), va: rand(-1.5, 1.5) });
+  }
+}
+
+function addText(text, x, y, color, size = .07) { texts.push({ text, x, y, color, size: S * size, life: 1 }); }
+
+function slice(o, angle) {
+  items.splice(items.indexOf(o), 1);
+  if (o.kind === "bomb") {
+    score = Math.max(0, score - 30); shake = .5;
+    addText("폭탄! -30", o.x, o.y, "#333");
+    burst(o.x, o.y, "#555", 30); tone(140, 40, .5, "sawtooth", .25);
+    return;
+  }
+  const pts = o.kind === "star" ? 50 : 10;
+  score += pts; cut++;
+  addText("+" + pts, o.x, o.y, o.kind === "star" ? "#f59f00" : "#e6336d");
+  burst(o.x, o.y, o.kind === "star" ? "#ffd60a" : FRUITS[o.kind], 18);
+  const nx = -Math.sin(angle), ny = Math.cos(angle), push = S * .25;
+  for (const side of [-1, 1])
+    halves.push({ kind: o.kind, x: o.x, y: o.y, r: o.r, a: o.a, cut: angle - o.a, side,
+      vx: o.vx + nx * push * side, vy: Math.min(o.vy, 0) * .4 + ny * push * side, va: side * 2.5 });
+  combo.push(o); comboWait = .3;
+  tone(rand(500, 700), 1300, .12);
+}
+
+function burst(x, y, color, n) {
+  for (let i = 0; i < n; i++) {
+    const a = rand(0, Math.PI * 2), v = rand(.1, .6) * S;
+    drops.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rand(.006, .018) * S, color, life: rand(.4, .9) });
+  }
+}
+
+/* 칼날(손끝)이 움직일 때마다 호출 */
+function moveBlade(id, x, y) {
+  const now = performance.now() / 1000;
+  let b = blades.get(id);
+  if (!b || now - b.t > .25) { blades.set(id, { x, y, t: now, trail: [{ x, y, t: now }] }); return; }
+  const dx = x - b.x, dy = y - b.y, dist = Math.hypot(dx, dy), speed = dist / Math.max(now - b.t, .001);
+  if (state === "play" && countdown <= 0 && speed > H * LEVELS[level].minSpeed) {
+    for (const o of [...items]) {
+      const k = Math.max(0, Math.min(1, ((o.x - b.x) * dx + (o.y - b.y) * dy) / (dist * dist || 1)));
+      const reach = o.r * (o.kind === "bomb" ? .7 : 1.05);
+      if (Math.hypot(o.x - b.x - dx * k, o.y - b.y - dy * k) < reach) slice(o, Math.atan2(dy, dx));
+    }
+  }
+  b.x = x; b.y = y; b.t = now; b.trail.push({ x, y, t: now });
+}
+cv.addEventListener("pointermove", e => moveBlade("p" + e.pointerId, e.clientX, e.clientY));
+cv.addEventListener("pointerdown", e => moveBlade("p" + e.pointerId, e.clientX, e.clientY));
+
+/* ---------- 랭킹 (이 컴퓨터에만 저장) ---------- */
+const RANK_KEY = "fruit_ssakduk_rank";
+const today = () => new Date().toLocaleDateString("sv");
+function loadRank() { try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; } }
+const topOf = lv => loadRank().filter(r => r.level === lv && r.date === today()).sort((a, b) => b.score - a.score).slice(0, 5);
+function renderRanks(el) {
+  el.textContent = "";
+  for (const lv of ["easy", "hard"]) {
+    const box = document.createElement("div"); box.className = "rank";
+    const h = document.createElement("h3"); h.textContent = `🏆 오늘의 ${LEVELS[lv].label} 랭킹`; box.append(h);
+    const list = topOf(lv);
+    if (!list.length) box.append("첫 번째 주인공이 되어 보세요!");
+    list.forEach((r, i) => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = `${["🥇", "🥈", "🥉", "4.", "5."][i]} ${r.name}`; b.textContent = r.score + "점";
+      li.append(a, b); box.append(li);
+    });
+    el.append(box);
+  }
+}
+function finish() {
+  const name = $("nick").value.trim() || "친구";
+  const all = loadRank(); all.push({ name, score, level, date: today() });
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(all.slice(-500))); } catch {}
+  $("resTitle").textContent = `${name}, 참 잘했어요! 🎉`;
+  $("resScore").textContent = score + "점";
+  $("resInfo").textContent = `${LEVELS[level].label} 모드 · 과일 ${cut}개를 잘랐어요`;
+  renderRanks($("resRanks")); blades.clear(); show("result");
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, f, .25, "triangle", .2, i * .13));
+}
+
+/* ---------- 버튼 ---------- */
+let showEye = true;
+$("btnEasy").onclick = () => startGame("easy");
+$("btnHard").onclick = () => startGame("hard");
+$("btnAgain").onclick = () => startGame(level);
+$("btnHome").onclick = () => { $("nick").value = ""; renderRanks($("homeRanks")); show("home"); };
+$("btnEye").onclick = e => { showEye = !showEye; e.target.textContent = "AI 눈 보기: " + (showEye ? "켜짐" : "꺼짐"); };
+$("btnSound").onclick = e => { soundOn = !soundOn; e.target.textContent = "소리: " + (soundOn ? "켜짐" : "꺼짐"); };
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+$("btnFull").onclick = fullscreen;
+$("btnReset").onclick = () => { if (confirm("랭킹을 모두 지울까요?")) { localStorage.removeItem(RANK_KEY); renderRanks($("homeRanks")); } };
+addEventListener("keydown", e => {
+  if (e.key === "Escape") $("btnHome").onclick();
+  if (e.target.tagName !== "INPUT" && e.key.toLowerCase() === "f") fullscreen();
+});
+renderRanks($("homeRanks"));
+
+/* ---------- AI 손 인식 (MediaPipe) ---------- */
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+const BONES = [[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+let detector = null, camOn = false, hands = [], lastFrame = -1;
+
+async function initAI() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+    video.srcObject = stream; await video.play(); camOn = true;
+  } catch (e) {
+    $("status").textContent = "📷 카메라를 쓸 수 없어요. 마우스나 손가락 터치로 할 수 있어요.";
+    return;
+  }
+  try {
+    const { FilesetResolver, HandLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+    const make = delegate => HandLandmarker.createFromOptions(files, {
+      baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numHands: 2 });
+    try { detector = await make("GPU"); } catch { detector = await make("CPU"); }
+    $("status").textContent = "✅ AI 준비 완료! 버튼 위에 손끝을 1.5초 올려도 선택돼요.";
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "⚠️ AI를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요. (마우스·터치는 가능)";
+  }
+}
+
+/* 카메라 화면을 꽉 채우는 위치 (거울처럼 좌우 반전) */
+function camRect() {
+  const s = Math.max(W / video.videoWidth, H / video.videoHeight);
+  const w = video.videoWidth * s, h = video.videoHeight * s;
+  return { x: (W - w) / 2, y: (H - h) / 2, w, h };
+}
+let tracked = [];   // 직전 프레임의 손 위치 (같은 손 이어 주기)
+function detect() {
+  if (!detector || video.currentTime === lastFrame || !video.videoWidth) return;
+  lastFrame = video.currentTime;
+  const res = detector.detectForVideo(video, performance.now()), R = camRect();
+  hands = res.landmarks.map(lm => lm.map(p => ({ x: R.x + (1 - p.x) * R.w, y: R.y + p.y * R.h })));
+  const free = [...tracked];
+  tracked = hands.map(h => {
+    const tip = h[8];
+    let best = -1, bd = S * .5;
+    free.forEach((t, i) => { const d = Math.hypot(t.x - tip.x, t.y - tip.y); if (d < bd) { bd = d; best = i; } });
+    let id;
+    if (best >= 0) { id = free[best].id; free.splice(best, 1); }
+    else id = "h" + Math.random();
+    moveBlade(id, tip.x, tip.y);
+    return { id, x: tip.x, y: tip.y };
+  });
+}
+
+/* 손끝을 버튼 위에 올려서 누르기 */
+let hoverEl = null, hoverStart = 0;
+function dwell(now) {
+  const el = $("dwell");
+  if (state === "play" || !hands.length || now - screenAt < 2000) { el.classList.add("hidden"); hoverEl = null; return; }
+  const tip = hands[0][8];
+  const btn = document.elementFromPoint(tip.x, tip.y)?.closest("[data-dwell]") || null;
+  if (btn !== hoverEl) { hoverEl = btn; hoverStart = now; }
+  const k = btn ? Math.min(1, (now - hoverStart) / 1500) : 0;
+  el.classList.remove("hidden");
+  el.style.left = tip.x + "px"; el.style.top = tip.y + "px";
+  el.style.background = `conic-gradient(#e6336d ${k * 360}deg, rgba(255,255,255,.7) 0)`;
+  if (k >= 1) { unlockAudio(); hoverEl = null; screenAt = now; btn.click(); }
+}
+
+/* ---------- 업데이트 & 그리기 ---------- */
+function update(dt) {
+  const L = LEVELS[level], g = H * L.gravity;
+  if (state === "play") {
+    if (countdown > 0) {
+      const before = Math.ceil(countdown - .5); countdown -= dt;
+      const after = Math.ceil(countdown - .5);
+      if (after !== before) tone(after > 0 ? 440 : 880, after > 0 ? 440 : 880, .2);
+    } else {
+      const was = timeLeft; timeLeft -= dt;
+      if (was > 10 && timeLeft <= 10) addText("피버 타임!", W / 2, H * .35, "#ff4d00", .13);
+      spawnWait -= dt;
+      if (spawnWait <= 0 && timeLeft > 1) { spawn(); spawnWait = L.every * (timeLeft <= 10 ? .65 : 1); }
+      if (timeLeft <= 0) { timeLeft = 0; finish(); }
+    }
+  }
+  if (comboWait > 0 && (comboWait -= dt) <= 0) {
+    if (combo.length >= 3) {
+      const bonus = combo.length * 5, last = combo[combo.length - 1];
+      score += bonus; addText(`${combo.length}콤보! +${bonus}`, last.x, last.y - S * .09, "#7b2cbf", .09);
+      if (state === "result") $("resScore").textContent = score + "점";
+    }
+    combo = [];
+  }
+  for (const o of [...items, ...halves]) { o.vy += g * dt; o.x += o.vx * dt; o.y += o.vy * dt; o.a += o.va * dt; }
+  items = items.filter(o => o.y < H + o.r * 4 || o.vy < 0);
+  halves = halves.filter(o => o.y < H + o.r * 2);
+  for (const d of drops) { d.vy += H * .9 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.life -= dt; }
+  drops = drops.filter(d => d.life > 0);
+  for (const t of texts) { t.y -= S * .08 * dt; t.life -= dt * .9; }
+  texts = texts.filter(t => t.life > 0);
+  shake = Math.max(0, shake - dt);
+}
+
+function sprite(o, half) {
+  const img = IMG[o.kind]; if (!img.complete || !img.naturalWidth) return;
+  const d = o.r * 2.2;
+  ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(o.a);
+  if (half) { ctx.rotate(o.cut); ctx.beginPath(); ctx.rect(-d, half > 0 ? 0 : -d, d * 2, d); ctx.clip(); ctx.rotate(-o.cut); }
+  ctx.drawImage(img, -d / 2, -d / 2, d, d);
+  ctx.restore();
+}
+function label(text, x, y, size, color, align = "center") {
+  ctx.font = `bold ${size}px '맑은 고딕', sans-serif`; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.lineWidth = size * .18; ctx.lineJoin = "round"; ctx.strokeStyle = "#fff";
+  ctx.strokeText(text, x, y); ctx.fillStyle = color; ctx.fillText(text, x, y);
+}
+
+function draw(now) {
+  ctx.clearRect(0, 0, W, H);
+  ctx.save();
+  if (shake > 0) ctx.translate(rand(-1, 1) * shake * 30, rand(-1, 1) * shake * 30);
+  if (camOn && video.videoWidth) {
+    const R = camRect();
+    ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1);
+    ctx.drawImage(video, R.x, R.y, R.w, R.h); ctx.restore();
+    ctx.fillStyle = "rgba(220,244,255,.22)"; ctx.fillRect(0, 0, W, H);
+  }
+  if (showEye) for (const h of hands) {
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3; ctx.beginPath();
+    for (const [a, b] of BONES) { ctx.moveTo(h[a].x, h[a].y); ctx.lineTo(h[b].x, h[b].y); }
+    ctx.stroke();
+    h.forEach((p, i) => { ctx.beginPath(); ctx.arc(p.x, p.y, i === 8 ? 11 : 5, 0, 7); ctx.fillStyle = i === 8 ? "#ff2d75" : "#00b4d8"; ctx.fill(); });
+  }
+  halves.forEach(o => sprite(o, o.side));
+  items.forEach(o => sprite(o));
+  for (const d of drops) { ctx.globalAlpha = Math.min(1, d.life * 2); ctx.fillStyle = d.color; ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+  for (const [id, b] of blades) {
+    b.trail = b.trail.filter(p => now / 1000 - p.t < .18);
+    for (let i = 1; i < b.trail.length; i++) {
+      ctx.lineCap = "round"; ctx.lineWidth = S * .022 * i / b.trail.length;
+      ctx.strokeStyle = `hsl(${(i * 35 + now / 5) % 360} 95% 60%)`;
+      ctx.beginPath(); ctx.moveTo(b.trail[i - 1].x, b.trail[i - 1].y); ctx.lineTo(b.trail[i].x, b.trail[i].y); ctx.stroke();
+    }
+    if (!b.trail.length && now / 1000 - b.t > 1) blades.delete(id);
+  }
+  for (const t of texts) { ctx.globalAlpha = Math.min(1, t.life * 2); label(t.text, t.x, t.y, t.size, t.color); }
+  ctx.globalAlpha = 1;
+  ctx.restore();
+  if (state === "play") {
+    const fs = S * .065;
+    label(`⭐ ${score}점`, 24, fs, fs, "#e6336d", "left");
+    label(`⏱ ${Math.ceil(timeLeft)}초`, W - 24, fs, fs, timeLeft <= 10 ? "#ff3300" : "#1d3557", "right");
+    if (countdown > 0) {
+      label(countdown > .5 ? String(Math.ceil(countdown - .5)) : "시작!", W / 2, H / 2, S * .25, "#ff6b35");
+      label("뒤로 물러나서 손을 보여 주세요", W / 2, H * .75, S * .05, "#1d3557");
+    }
+  }
+}
+
+let prev = performance.now();
+function loop(now) {
+  const dt = Math.min((now - prev) / 1000, .05); prev = now;
+  try { detect(); } catch (e) { console.error(e); }
+  dwell(now); update(dt); draw(now);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+initAI();
+</script>
+</body>
+</html>
