@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>표정 미션</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; font-family: '맑은 고딕', sans-serif; color: #2b2d42; }
+body { background: linear-gradient(#ffdeeb, #d3f9d8); user-select: none; }
+canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+.hidden { display: none !important; }
+.screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 2vh; z-index: 5; }
+.card { background: rgba(255,255,255,.95); border-radius: 28px; padding: 3vh 3vw; text-align: center; max-width: 900px; width: 100%; max-height: 96vh; overflow-y: auto; }
+h1 { font-size: clamp(28px, 5.5vh, 54px); color: #f08c00; }
+.sub { font-size: clamp(14px, 2.4vh, 21px); margin: 1.2vh 0; line-height: 1.5; }
+input { font: inherit; font-size: 20px; text-align: center; border: 3px solid #ffd43b; border-radius: 14px; padding: 8px; width: 280px; max-width: 100%; }
+button { font: inherit; font-weight: bold; border: 0; border-radius: 22px; cursor: pointer; color: #fff; box-shadow: 0 5px 0 rgba(0,0,0,.18); }
+button:active { transform: translateY(3px); }
+.row { display: flex; gap: 2vw; justify-content: center; margin: 1.5vh 0; flex-wrap: wrap; }
+.big { font-size: clamp(20px, 3.6vh, 32px); padding: 2.2vh 3vw; min-width: 260px; }
+.big small { display: block; font-size: .55em; font-weight: normal; margin-top: 4px; }
+.easy { background: #2f9e68; } .hard { background: #f76707; } .gray { background: #868e96; }
+.small { font-size: 15px; padding: 9px 16px; }
+#status { font-size: 15px; color: #555; }
+.ranks { display: flex; gap: 20px; justify-content: center; margin-top: 1.5vh; flex-wrap: wrap; }
+.rank { background: #fff3bf; border-radius: 16px; padding: 10px 18px; min-width: 240px; font-size: 16px; }
+.rank li { list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+.final { font-size: clamp(44px, 10vh, 92px); font-weight: bold; color: #e64980; }
+.stamp { display: inline-block; border: 5px solid #e03131; color: #e03131; border-radius: 18px; padding: 6px 22px; font-size: clamp(17px, 3.2vh, 28px); font-weight: bold; transform: rotate(-3deg); }
+.why { background: #e7f5ff; border-radius: 16px; padding: 12px 18px; margin: 1.5vh 0; font-size: clamp(14px, 2.1vh, 18px); line-height: 1.6; }
+
+#play { position: fixed; inset: 0; z-index: 3; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: 1.5vh 2vw; text-align: center; pointer-events: none; }
+.pill { background: rgba(255,255,255,.92); border-radius: 22px; padding: .8vh 22px; font-weight: bold; }
+.pill:empty { display: none; }
+#top { font-size: clamp(16px, 3vh, 28px); }
+#card { margin-top: 1vh; }
+#emoji { font-size: clamp(56px, 13vh, 130px); line-height: 1.15; }
+#name { font-size: clamp(22px, 4.5vh, 44px); }
+#message { font-size: clamp(28px, 7vh, 68px); color: #d6336c; }
+#meter { width: min(520px, 90vw); height: clamp(20px, 3.5vh, 34px); background: rgba(255,255,255,.85); border-radius: 20px; overflow: hidden; border: 3px solid #fff; }
+#meter i, #timer i { display: block; height: 100%; width: 0; }
+#meter i { background: linear-gradient(90deg, #ffd43b, #40c057); }
+#timer { width: min(520px, 90vw); height: 10px; background: rgba(255,255,255,.8); border-radius: 5px; overflow: hidden; margin-top: 8px; }
+#timer i { background: #f76707; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+
+<div id="home" class="screen">
+  <div class="card">
+    <h1>😄 표정 미션 😲</h1>
+    <p class="sub">카드에 나온 표정을 지어 보세요. 인공지능이 얼굴을 읽어요!</p>
+    <input id="nick" maxlength="8" placeholder="별명 (이름은 쓰지 않기)">
+    <div class="row">
+      <button class="big easy" id="btnEasy">🐣 저학년<small>1~3학년 · 표정 5개, 천천히</small></button>
+      <button class="big hard" id="btnHard">🦁 고학년<small>4~5학년 · 표정 7개, 윙크 도전!</small></button>
+    </div>
+    <div class="row">
+      <button class="small gray" id="btnSound">소리: 켜짐</button>
+      <button class="small gray" id="btnFull">전체 화면</button>
+      <button class="small gray" id="btnReset">랭킹 지우기</button>
+    </div>
+    <div id="status">AI를 준비하는 중이에요…</div>
+    <div class="ranks" id="homeRanks"></div>
+  </div>
+</div>
+
+<div id="play" class="hidden">
+  <div>
+    <div class="pill" id="top"></div>
+    <div class="pill" id="card"><div id="emoji"></div><div id="name"></div></div>
+  </div>
+  <div class="pill" id="message"></div>
+  <div style="display:flex; flex-direction:column; align-items:center">
+    <div class="pill" id="hint"></div>
+    <div id="meter"><i></i></div>
+    <div id="timer"><i></i></div>
+  </div>
+</div>
+
+<div id="result" class="screen hidden">
+  <div class="card">
+    <h1 id="resTitle"></h1>
+    <div class="final" id="resScore"></div>
+    <p class="sub" id="resInfo"></p>
+    <div class="stamp" id="resStamp"></div>
+    <div class="why">🤖 <b>AI는 어떻게 알았을까?</b><br>AI는 얼굴에 <b>점 478개</b>를 찍고, 입꼬리·눈꺼풀·눈썹이 <b>얼마나 움직였는지</b> 숫자로 나타내요.<br>하지만 AI는 <b>마음까지 알 수는 없어요.</b> 웃는 얼굴이어도 기분은 다를 수 있답니다.</div>
+    <div class="row">
+      <button class="big easy" id="btnAgain">다시 하기</button>
+      <button class="big gray" id="btnHome">처음으로</button>
+    </div>
+    <div class="ranks" id="resRanks"></div>
+  </div>
+</div>
+
+<video id="video" playsinline muted style="display:none"></video>
+
+<script>
+"use strict";
+/* need: [얼굴 움직임, 성공 기준값(0~1)] — 여러 개면 모두 해야 성공 */
+const FACES = {
+  smile:    { emoji: "😄", name: "활짝 웃어요!",     need: [["smile", .55]] },
+  surprise: { emoji: "😲", name: "깜짝 놀라요!",     need: [["jaw", .35], ["browUp", .4]] },
+  aah:      { emoji: "😮", name: "입을 크게 아~",    need: [["jaw", .55]] },
+  sleep:    { emoji: "😌", name: "두 눈을 꼭 감아요", need: [["blinkBoth", .55]], hint: "눈을 감고 '딩동' 소리를 기다려요" },
+  kiss:     { emoji: "😗", name: "입술을 쭈~ 내밀어요", need: [["pucker", .75]] },
+  angry:    { emoji: "😠", name: "눈썹을 찌푸려요",  need: [["browDown", .4]], hardOnly: true },
+  brow:     { emoji: "🤨", name: "눈썹을 번쩍 올려요", need: [["browUp", .6]], hardOnly: true },
+  wink:     { emoji: "😉", name: "윙크!",            need: [["wink", .35]], hardOnly: true },
+  joy:      { emoji: "😆", name: "눈 감고 활짝 웃기", need: [["smile", .5], ["blinkBoth", .45]], hardOnly: true, hint: "눈을 감고 '딩동' 소리를 기다려요" },
+  playful:  { emoji: "😜", name: "윙크하며 입 벌리기", need: [["wink", .3], ["jaw", .3]], hardOnly: true }
+};
+const LEVELS = {
+  easy: { label: "저학년", count: 5, time: 8, hold: .6, ease: .85, goal: 3 },
+  hard: { label: "고학년", count: 7, time: 6, hold: 1.0, ease: 1, goal: 5 }
+};
+
+/* AI가 준 얼굴 움직임 값 → 게임에서 쓰는 값 */
+function features(b) {
+  const g = n => b[n] || 0, avg = n => (g(n + "Left") + g(n + "Right")) / 2;
+  return {
+    smile: avg("mouthSmile"), jaw: g("jawOpen"), pucker: g("mouthPucker"), browDown: avg("browDown"),
+    browUp: Math.max(g("browInnerUp"), avg("browOuterUp")),
+    blinkBoth: Math.min(g("eyeBlinkLeft"), g("eyeBlinkRight")),
+    wink: Math.abs(g("eyeBlinkLeft") - g("eyeBlinkRight"))
+  };
+}
+/* 0~1: 내 평소 얼굴(base)에서 목표까지 얼마나 갔는지 */
+function progress(now, base, face, ease) {
+  return Math.min(...face.need.map(([key, target]) => {
+    const t = target * ease, b = Math.min(base[key] || 0, t * .6);
+    return Math.max(0, Math.min(1, (now[key] - b) / (t - b)));
+  }));
+}
+
+const $ = id => document.getElementById(id);
+const cv = $("cv"), ctx = cv.getContext("2d"), video = $("video");
+let W = 0, H = 0;
+function resize() {
+  const d = Math.min(window.devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; ctx.setTransform(d, 0, 0, d, 0, 0);
+}
+addEventListener("resize", resize); resize();
+
+/* ---------- 소리 ---------- */
+let audio = null, soundOn = true;
+function unlockAudio() { if (!audio) audio = new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); }
+addEventListener("pointerdown", unlockAudio); addEventListener("keydown", unlockAudio);
+function tone(freq, dur, delay = 0, type = "triangle") {
+  if (!soundOn || !audio) return;
+  const t = audio.currentTime + delay, o = audio.createOscillator(), g = audio.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.001, t + dur);
+  o.connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+}
+
+/* ---------- 진행 ---------- */
+let state = "home", level = "easy", phase = "calm", phaseT = 0;
+let queue = [], index = 0, score = 0, correct = 0, held = 0, meter = 0;
+let current = null, mesh = null;     // 지금 얼굴 값, 얼굴 점
+let base = {}, samples = [];
+
+function show(name) {
+  state = name;
+  for (const id of ["home", "play", "result"]) $(id).classList.toggle("hidden", name !== id);
+}
+function setPhase(name) { phase = name; phaseT = 0; }
+function makeQueue(lv) {
+  const shuffle = a => a.map(v => [Math.random(), v]).sort((x, y) => x[0] - y[0]).map(v => v[1]);
+  const all = Object.values(FACES), basic = shuffle(all.filter(f => !f.hardOnly));
+  if (lv === "easy") return basic.slice(0, LEVELS.easy.count);
+  return shuffle([...shuffle(all.filter(f => f.hardOnly)).slice(0, 4), ...basic.slice(0, 3)]);
+}
+function startGame(lv) {
+  level = lv; queue = makeQueue(lv); index = 0; score = 0; correct = 0; base = {}; samples = [];
+  document.activeElement.blur(); show("play");
+  $("emoji").textContent = "😐"; $("name").textContent = "먼저 편안한 얼굴!";
+  $("message").textContent = ""; setPhase("calm");
+}
+function nextMission() {
+  const face = queue[index];
+  held = 0; meter = 0;
+  $("emoji").textContent = face.emoji; $("name").textContent = face.name; $("message").textContent = "";
+  tone(520, .15); setPhase("mission");
+}
+function finishMission(ok) {
+  if (ok) {
+    correct++; score += 100 + Math.round(Math.max(0, LEVELS[level].time - phaseT) * 10);
+    $("message").textContent = "성공! 🎉"; tone(784, .15); tone(1047, .35, .13);
+  } else { $("message").textContent = "아쉬워요!"; tone(180, .4, 0, "sawtooth"); }
+  setPhase("judge");
+}
+function update(dt) {
+  if (state !== "play") return;
+  const L = LEVELS[level];
+  phaseT += dt;
+  if (phase === "calm") {
+    if (!current) { phaseT = 0; samples = []; }
+    else samples.push(current);
+    if (phaseT >= 2) {
+      base = {};
+      for (const key in samples[0]) base[key] = samples.reduce((s, v) => s + v[key], 0) / samples.length;
+      nextMission();
+    }
+  } else if (phase === "mission") {
+    const p = current ? progress(current, base, queue[index], L.ease) : 0;
+    held = p >= 1 ? held + dt : Math.max(0, held - dt * 2);
+    meter = p;
+    if (held >= L.hold) finishMission(true);
+    else if (phaseT >= L.time) finishMission(false);
+  } else if (phaseT > 1.5) {
+    if (++index >= queue.length) { index--; finish(); } else nextMission();
+  }
+  $("top").textContent = `${L.label} · ${index + 1}/${L.count}번 · ⭐ ${score}점`;
+  $("meter").firstElementChild.style.width = (phase === "mission" ? meter * 100 : 0) + "%";
+  $("timer").firstElementChild.style.width = (phase === "mission" ? Math.max(0, 100 - phaseT / L.time * 100) : 0) + "%";
+  $("hint").textContent = !current ? "🙂 카메라에 얼굴을 보여 주세요"
+    : phase === "calm" ? "AI가 평소 얼굴을 기억하는 중…"
+    : held > 0 ? "좋아요! 그대로!" : (queue[index].hint || "막대를 끝까지 채워요");
+}
+
+/* ---------- 랭킹 (이 기기에만 저장) ---------- */
+const RANK_KEY = "face_rank";
+const today = () => new Date().toLocaleDateString("sv");
+function loadRank() { try { return JSON.parse(localStorage.getItem(RANK_KEY)) || []; } catch { return []; } }
+function renderRanks(el) {
+  el.textContent = "";
+  for (const lv of ["easy", "hard"]) {
+    const box = document.createElement("div"); box.className = "rank";
+    const h = document.createElement("h3"); h.textContent = `🏆 오늘의 ${LEVELS[lv].label} 랭킹`; box.append(h);
+    const list = loadRank().filter(r => r.level === lv && r.date === today()).sort((a, b) => b.score - a.score).slice(0, 5);
+    if (!list.length) box.append("첫 번째 주인공이 되어 보세요!");
+    list.forEach((r, i) => {
+      const li = document.createElement("li"), a = document.createElement("span"), b = document.createElement("b");
+      a.textContent = `${["🥇","🥈","🥉","4.","5."][i]} ${r.name}`; b.textContent = r.score + "점";
+      li.append(a, b); box.append(li);
+    });
+    el.append(box);
+  }
+}
+function finish() {
+  const name = $("nick").value.trim() || "친구", L = LEVELS[level];
+  const all = loadRank(); all.push({ name, score, level, date: today() });
+  try { localStorage.setItem(RANK_KEY, JSON.stringify(all.slice(-500))); } catch {}
+  $("resTitle").textContent = `${name}, 수고했어요! 🎉`;
+  $("resScore").textContent = score + "점";
+  $("resInfo").textContent = `표정 ${L.count}개 중 ${correct}개 성공`;
+  $("resStamp").textContent = correct >= L.goal ? "🎫 미션 성공! 여권에 도장을 받으세요" : `💪 ${L.goal}개 성공하면 도장! 다시 도전해요`;
+  renderRanks($("resRanks")); show("result");
+  [523, 659, 784, 1047].forEach((f, i) => tone(f, .25, i * .13));
+}
+
+/* ---------- 버튼 ---------- */
+$("btnEasy").onclick = () => startGame("easy");
+$("btnHard").onclick = () => startGame("hard");
+$("btnAgain").onclick = () => startGame(level);
+$("btnHome").onclick = () => { $("nick").value = ""; renderRanks($("homeRanks")); show("home"); };
+$("btnSound").onclick = e => { soundOn = !soundOn; e.target.textContent = "소리: " + (soundOn ? "켜짐" : "꺼짐"); };
+const fullscreen = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.();
+$("btnFull").onclick = fullscreen;
+$("btnReset").onclick = () => { if (confirm("랭킹을 모두 지울까요?")) { localStorage.removeItem(RANK_KEY); renderRanks($("homeRanks")); } };
+addEventListener("keydown", e => {
+  if (e.key === "Escape") $("btnHome").onclick();
+  if (e.target.tagName === "INPUT") return;
+  if (e.key.toLowerCase() === "f") fullscreen();
+  if (e.code === "Space" && state === "play" && phase === "mission") { e.preventDefault(); finishMission(true); }   // 도우미 통과
+});
+renderRanks($("homeRanks"));
+
+/* ---------- AI 얼굴 인식 (MediaPipe) ---------- */
+const CDN = "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14";
+const MODEL = "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task";
+let detector = null, lastFrame = -1;
+async function initAI() {
+  try {
+    video.srcObject = await navigator.mediaDevices.getUserMedia({ video: { width: 1280, height: 720, facingMode: "user" }, audio: false });
+    await video.play();
+  } catch { $("status").textContent = "📷 카메라를 쓸 수 없어요. 카메라를 연결하고 '허용'을 누른 뒤 새로고침해 주세요."; return; }
+  try {
+    const { FilesetResolver, FaceLandmarker } = await import(`${CDN}/vision_bundle.mjs`);
+    const files = await FilesetResolver.forVisionTasks(`${CDN}/wasm`);
+    const make = delegate => FaceLandmarker.createFromOptions(files, { baseOptions: { modelAssetPath: MODEL, delegate }, runningMode: "VIDEO", numFaces: 3, outputFaceBlendshapes: true });
+    try { detector = await make("GPU"); } catch { detector = await make("CPU"); }
+    $("status").textContent = "✅ AI 준비 완료! (게임 중 Space: 도우미 통과, Esc: 처음으로)";
+  } catch (e) {
+    console.error(e);
+    $("status").textContent = "⚠️ AI를 불러오지 못했어요. 인터넷 연결을 확인하고 새로고침해 주세요.";
+  }
+}
+function detect() {
+  if (!detector || video.currentTime === lastFrame || !video.videoWidth) return;
+  lastFrame = video.currentTime;
+  const res = detector.detectForVideo(video, performance.now());
+  // 뒤에서 구경하는 친구 말고, 가장 크게 보이는 얼굴 고르기
+  let best = -1, size = 0;
+  res.faceLandmarks.forEach((f, i) => { const s = Math.hypot(f[454].x - f[234].x, f[454].y - f[234].y); if (s > size) { size = s; best = i; } });
+  mesh = best < 0 ? null : res.faceLandmarks[best];
+  current = best < 0 || !res.faceBlendshapes?.[best] ? null
+    : features(Object.fromEntries(res.faceBlendshapes[best].categories.map(c => [c.categoryName, c.score])));
+}
+function draw() {
+  ctx.clearRect(0, 0, W, H);
+  if (!video.videoWidth) return;
+  const s = Math.max(W / video.videoWidth, H / video.videoHeight), w = video.videoWidth * s, h = video.videoHeight * s;
+  const x = (W - w) / 2, y = (H - h) / 2;
+  ctx.save(); ctx.translate(W, 0); ctx.scale(-1, 1); ctx.drawImage(video, x, y, w, h); ctx.restore();
+  if (!mesh) return;
+  ctx.fillStyle = "rgba(99,230,190,.85)";
+  for (let i = 0; i < mesh.length; i += 3) ctx.fillRect(W - (x + mesh[i].x * w) - 1.5, y + mesh[i].y * h - 1.5, 3, 3);
+}
+let prev = performance.now();
+function loop(t) {
+  const dt = Math.min((t - prev) / 1000, .05); prev = t;
+  try { detect(); } catch (e) { console.error(e); }
+  update(dt); draw();
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+initAI();
+</script>
+</body>
+</html>
