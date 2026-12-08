@@ -6,6 +6,7 @@
 |---|---|---|
 | AI 과일 싹둑! | `과일자르기/과일자르기.html` | 손 인식 (MediaPipe Hand Landmarker) |
 | 몸으로 벽 통과하기 | `벽통과하기/벽통과하기.html` | 자세 인식 (MediaPipe Pose Landmarker) |
+| AI 가위바위보 대결 | `가위바위보/가위바위보.html` | 손 모양 인식 (MediaPipe Hand Landmarker) |
 
 - 첫 화면: `index.html`
 - 카메라 영상은 저장하거나 전송하지 않습니다. 랭킹은 사용하는 기기의 브라우저에만 저장됩니다.
